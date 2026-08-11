@@ -5,7 +5,7 @@ It keeps the app bound to `127.0.0.1` and exposes it to your tailnet with Tailsc
 
 ## What you get
 
-- FastAPI web app on `127.0.0.1:8000`
+- FastAPI web app on `127.0.0.1:8080`
 - Background ingestion worker managed by systemd
 - SQLite state and encrypted credentials stored on disk
 - Optional Tailscale Serve exposure for access from your devices
@@ -84,8 +84,8 @@ That script:
 systemctl status spook-shack-api
 systemctl status spook-shack-worker
 
-curl http://127.0.0.1:8000/
-curl http://127.0.0.1:8000/api/plugins/spook-shack/health
+curl http://127.0.0.1:8080/
+curl http://127.0.0.1:8080/api/plugins/spook-shack/health
 ```
 
 Expected results:
@@ -99,7 +99,7 @@ Expected results:
 From the Pi, share the local web app to your tailnet:
 
 ```bash
-sudo tailscale serve --bg localhost:8000
+sudo tailscale serve --bg localhost:8080
 ```
 
 Then open the Tailscale-provided HTTPS URL from another device on your tailnet.
@@ -118,7 +118,7 @@ If you also want onion access, use the included Tor helper:
 sudo ./scripts/install-tor-hidden-service.sh
 ```
 
-That maps Tor port 80 to `127.0.0.1:8000`.
+That maps Tor port 80 to `127.0.0.1:8080`.
 
 ## Recommended operating model
 
@@ -150,13 +150,13 @@ journalctl -u spook-shack-worker -f
 Confirm the app is listening locally first:
 
 ```bash
-curl http://127.0.0.1:8000/
+curl http://127.0.0.1:8080/
 ```
 
 Then re-run:
 
 ```bash
-sudo tailscale serve --bg localhost:8000
+sudo tailscale serve --bg localhost:8080
 ```
 
 ### Credentials are not loading

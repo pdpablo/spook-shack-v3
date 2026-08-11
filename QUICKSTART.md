@@ -7,11 +7,11 @@ cd spook-shack
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload --port 8080
 ```
 
 Open:
-- http://127.0.0.1:8000/login
+- http://127.0.0.1:8080/login
 
 Default users:
 - admin / spookshack-admin
@@ -25,7 +25,7 @@ docker compose up --build
 ```
 
 Open:
-- http://127.0.0.1:8000/login
+- http://127.0.0.1:8080/login
 
 ## What this starter includes
 

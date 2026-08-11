@@ -63,15 +63,11 @@ DbSession = Annotated[object, Depends(get_db)]
 
 NAV_LINKS = [
     {"href": "/", "label": "Overview"},
+    {"href": "/feed", "label": "Feed"},
     {"href": "/sources", "label": "Sources"},
-    {"href": "/discover", "label": "Discover"},
-    {"href": "/ingestions", "label": "Ingestions"},
-    {"href": "/notes", "label": "Notes"},
-    {"href": "/correlation", "label": "Correlation"},
     {"href": "/reports", "label": "Reports"},
-    {"href": "/stix/import", "label": "Imports"},
     {"href": "/forecast", "label": "Forecast"},
-    {"href": "/governance", "label": "Governance"},
+    {"href": "/governance", "label": "Ops"},
 ]
 
 
@@ -1145,11 +1141,7 @@ def queue_ingestion(request: Request, source_id: int = Form(...), reason: str = 
     return RedirectResponse(url="/ingestions", status_code=status.HTTP_303_SEE_OTHER)
 
 
-@app.get("/notes", response_class=HTMLResponse)
-def notes_page(request: Request, db=Depends(get_db)):
-    user = current_user(request, db)
-    if not user:
-        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+def _feed_workspace_data(db):
     notes = db.execute(
         select(AnalystNote, IntelligenceItem.title, Source.name, User.username)
         .join(IntelligenceItem, IntelligenceItem.id == AnalystNote.item_id)
@@ -1163,6 +1155,15 @@ def notes_page(request: Request, db=Depends(get_db)):
         .order_by(IntelligenceItem.created_at.desc())
         .limit(8)
     ).all()
+    return notes, recent_items
+
+
+@app.get("/notes", response_class=HTMLResponse)
+def notes_page(request: Request, db=Depends(get_db)):
+    user = current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    notes, recent_items = _feed_workspace_data(db)
     return TEMPLATES.TemplateResponse(
         request,
         "notes.html",
@@ -1170,6 +1171,26 @@ def notes_page(request: Request, db=Depends(get_db)):
             request,
             title="Notes · Spook Shack",
             active_page="notes",
+            user=user,
+            notes=notes,
+            recent_items=recent_items,
+        ),
+    )
+
+
+@app.get("/feed", response_class=HTMLResponse)
+def feed_page(request: Request, db=Depends(get_db)):
+    user = current_user(request, db)
+    if not user:
+        return RedirectResponse(url="/login", status_code=status.HTTP_303_SEE_OTHER)
+    notes, recent_items = _feed_workspace_data(db)
+    return TEMPLATES.TemplateResponse(
+        request,
+        "feed.html",
+        _page_context(
+            request,
+            title="Feed · Spook Shack",
+            active_page="feed",
             user=user,
             notes=notes,
             recent_items=recent_items,

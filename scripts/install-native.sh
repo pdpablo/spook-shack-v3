@@ -47,4 +47,4 @@ $SUDO systemctl restart spook-shack-api.service
 $SUDO systemctl restart spook-shack-worker.service
 
 echo "Installed and started spook-shack-api.service and spook-shack-worker.service"
-echo "API should be reachable on 127.0.0.1:8000"
+echo "API should be reachable on 127.0.0.1:8080"

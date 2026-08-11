@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="topbar hero-topbar">
+  <div class="hero-copy">
+    <p class="eyebrow">Intel Feed</p>
+    <h1>Normalized records in one analyst stream</h1>
+    <p class="lede">The feed view keeps the daily review loop tight: browse the newest records, inspect verdict history, and jump into the source registry when you need to pull more data.</p>
+    <div class="tag-row">
+      <span>Analyst review</span>
+      <span>Verdict history</span>
+      <span>Cross-source pivots</span>
+    </div>
+  </div>
+  <div class="topbar-actions">
+    <a class="ghost-link" href="/notes">Notes</a>
+    <a class="ghost-link" href="/correlation">Correlation</a>
+    <a class="primary" href="/sources">Sources</a>
+  </div>
+</header>
+
+<section class="metrics-grid">
+  <article class="metric-card"><span>Latest records</span><strong>{{ recent_items|length }}</strong><small>Newest items in the corpus</small></article>
+  <article class="metric-card"><span>Verdicts</span><strong>{{ notes|length }}</strong><small>Tracked analyst judgments</small></article>
+  <article class="metric-card"><span>Primary path</span><strong>Feed</strong><small>v2-style review screen</small></article>
+  <article class="metric-card"><span>Escalation</span><strong>Sources</strong><small>Open the registry to ingest more</small></article>
+</section>
+
+<section class="content-grid">
+  <div class="panel">
+    <div class="section-title">
+      <div>
+        <p class="eyebrow">Review queue</p>
+        <h2>Recent intelligence items</h2>
+      </div>
+      <a class="ghost-link" href="/">Overview</a>
+    </div>
+    <div class="item-list">
+      {% for item, source_name in recent_items %}
+      <article class="item-card verdict-{{ item.verdict }}">
+        <div class="item-header">
+          <div>
+            <h3><a href="/items/{{ item.id }}">{{ item.title }}</a></h3>
+            <p class="muted">{{ source_name }} · {{ item.observable_type }}: {{ item.observable_value }}</p>
+          </div>
+          <span class="pill {% if item.verdict == 'true_positive' %}good{% elif item.verdict == 'false_positive' %}bad{% else %}dim{% endif %}">{{ item.verdict }}</span>
+        </div>
+        <p>{{ item.summary }}</p>
+      </article>
+      {% else %}
+      <div class="empty-state">
+        <h3>No items yet</h3>
+        <p>Pull the sources from the registry to populate the feed.</p>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="section-title">
+      <div>
+        <p class="eyebrow">Verdict history</p>
+        <h2>Analyst notes</h2>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr><th>Verdict</th><th>Item</th><th>Source</th><th>By</th><th>Created</th></tr>
+      </thead>
+      <tbody>
+        {% for note, title, source_name, username in notes %}
+        <tr>
+          <td>{{ note.verdict }}</td>
+          <td>{{ title }}</td>
+          <td>{{ source_name }}</td>
+          <td>{{ username }}</td>
+          <td>{{ note.created_at }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="muted">No notes yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

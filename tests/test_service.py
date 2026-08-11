@@ -93,6 +93,7 @@ def test_dashboard_routes_render(isolated_home):
             source_ingest_response = await client.get("/sources/1/ingest")
             ingestions_response = await client.get("/ingestions")
             ingestions_new_response = await client.get("/ingestions/new")
+            feed_response = await client.get("/feed")
             notes_response = await client.get("/notes")
             reports_response = await client.get("/reports")
             reports_new_response = await client.get("/reports/new")
@@ -106,14 +107,15 @@ def test_dashboard_routes_render(isolated_home):
             correlation_response = await client.get("/correlation")
             correlation_detail_response = await client.get("/correlation/cluster?cluster_type=domain&cluster_value=example.com")
             item_detail_response = await client.get("/items/1")
-            return response, sources_response, sources_new_response, discover_response, source_detail_response, source_export_response, dashboard_export_response, source_ingest_response, ingestions_response, ingestions_new_response, notes_response, reports_response, reports_new_response, report_detail_response, report_download_response, forecast_response, forecast_new_response, forecast_detail_response, governance_response, governance_user_response, correlation_response, correlation_detail_response, item_detail_response
+            return response, sources_response, sources_new_response, discover_response, source_detail_response, source_export_response, dashboard_export_response, source_ingest_response, ingestions_response, ingestions_new_response, feed_response, notes_response, reports_response, reports_new_response, report_detail_response, report_download_response, forecast_response, forecast_new_response, forecast_detail_response, governance_response, governance_user_response, correlation_response, correlation_detail_response, item_detail_response
 
-    response, sources_response, sources_new_response, discover_response, source_detail_response, source_export_response, dashboard_export_response, source_ingest_response, ingestions_response, ingestions_new_response, notes_response, reports_response, reports_new_response, report_detail_response, report_download_response, forecast_response, forecast_new_response, forecast_detail_response, governance_response, governance_user_response, correlation_response, correlation_detail_response, item_detail_response = asyncio.run(run())
+    response, sources_response, sources_new_response, discover_response, source_detail_response, source_export_response, dashboard_export_response, source_ingest_response, ingestions_response, ingestions_new_response, feed_response, notes_response, reports_response, reports_new_response, report_detail_response, report_download_response, forecast_response, forecast_new_response, forecast_detail_response, governance_response, governance_user_response, correlation_response, correlation_detail_response, item_detail_response = asyncio.run(run())
 
     assert response.status_code == 200
     assert "Threat intelligence command center" in response.text
     assert "Dashboard exports" in response.text
     assert "Open import workspace" in response.text
+    assert "Feed" in response.text
     assert "Sources" in response.text
     assert sources_response.status_code == 200
     assert "ransomware.live" in sources_response.text
@@ -134,6 +136,9 @@ def test_dashboard_routes_render(isolated_home):
     assert "Scheduled and manual run history" in ingestions_response.text
     assert ingestions_new_response.status_code == 200
     assert "Manual run workspace" in ingestions_new_response.text
+    assert feed_response.status_code == 200
+    assert "Intel Feed" in feed_response.text
+    assert "Analyst notes" in feed_response.text
     assert notes_response.status_code == 200
     assert "Analyst notes" in notes_response.text
     assert reports_response.status_code == 200

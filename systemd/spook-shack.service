@@ -7,9 +7,9 @@ Requires=docker.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-WorkingDirectory=/opt/data/spook-shack-mvp
-ExecStart=/bin/bash /opt/data/spook-shack-mvp/scripts/docker-up.sh
-ExecStop=/bin/bash /opt/data/spook-shack-mvp/scripts/docker-down.sh
+WorkingDirectory=/opt/data/spook-shack
+ExecStart=/bin/bash /opt/data/spook-shack/scripts/docker-up.sh
+ExecStop=/bin/bash /opt/data/spook-shack/scripts/docker-down.sh
 TimeoutStartSec=0
 TimeoutStopSec=120
 

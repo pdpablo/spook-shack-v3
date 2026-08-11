@@ -33,7 +33,7 @@ if [[ -f "$TORRC" ]]; then
     $SUDO bash -c "cat >> '$TORRC' <<'EOF'
 $BLOCK_BEGIN
 HiddenServiceDir $SERVICE_DIR
-HiddenServicePort 80 127.0.0.1:8000
+HiddenServicePort 80 127.0.0.1:8080
 $BLOCK_END
 EOF"
   fi

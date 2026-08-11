@@ -8,7 +8,7 @@ Type=simple
 WorkingDirectory=@SPOOK_SHACK_ROOT@
 EnvironmentFile=-@SPOOK_SHACK_ROOT@/.env
 Environment=SPOOK_SHACK_HOME=@SPOOK_SHACK_ROOT@/.spook-shack
-ExecStart=@SPOOK_SHACK_ROOT@/.venv/bin/spook-shack serve --host 127.0.0.1 --port 8000 --log-level info
+ExecStart=@SPOOK_SHACK_ROOT@/.venv/bin/spook-shack serve --host 127.0.0.1 --port 8080 --log-level info
 Restart=always
 RestartSec=5
 

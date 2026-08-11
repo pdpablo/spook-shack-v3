@@ -1,12 +1,13 @@
 services:
   web:
     build: .
-    image: ghcr.io/pdpablo/spook-shack:${SPOOK_SHACK_IMAGE_TAG:-latest}
+    image: ghcr.io/pdpablo/spook-shack-v3:${SPOOK_SHACK_IMAGE_TAG:-latest}
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "8080:8080"
     environment:
-      SPOOK_SHACK_HOME: /data
+      PORT: 8080
+      SPOOK_SHACK_HOME: /app/data
       SPOOK_SHACK_APP_ROOT: /app
       APP_SECRET_KEY: ${APP_SECRET_KEY:-}
       SPOOK_SHACK_FERNET_KEY: ${SPOOK_SHACK_FERNET_KEY:-}
@@ -18,7 +19,7 @@ services:
       TG_SESSION_NAME: ${TG_SESSION_NAME:-spook-shack}
       TG_LIMIT: ${TG_LIMIT:-100}
     volumes:
-      - spook-shack-data:/data
+      - spook-shack-data:/app/data
 
 volumes:
   spook-shack-data:
