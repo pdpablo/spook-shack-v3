@@ -156,7 +156,7 @@ def _connect_raw() -> sqlite3.Connection:
 
 SCHEMA = (
     "CREATE TABLE IF NOT EXISTS roles (name TEXT PRIMARY KEY, description TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
-    "CREATE TABLE IF NOT EXISTS source_definitions (id TEXT PRIMARY KEY, source_key TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL, source_type TEXT NOT NULL, ingestion_mode TEXT NOT NULL, schedule TEXT NOT NULL, rate_limit_note TEXT NOT NULL, policy_note TEXT NOT NULL, credential_hint TEXT, encrypted_credentials TEXT, enabled INTEGER NOT NULL DEFAULT 1, last_run_status TEXT, last_run_at TEXT, last_error TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS source_definitions (id TEXT PRIMARY KEY, source_key TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL, source_type TEXT NOT NULL, ingestion_mode TEXT NOT NULL, schedule TEXT NOT NULL, rate_limit_note TEXT NOT NULL, policy_note TEXT NOT NULL, credential_hint TEXT, url TEXT, feed_url TEXT, encrypted_credentials TEXT, enabled INTEGER NOT NULL DEFAULT 1, last_run_status TEXT, last_run_at TEXT, last_error TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
     "CREATE TABLE IF NOT EXISTS ingestion_runs (id TEXT PRIMARY KEY, source_key TEXT NOT NULL REFERENCES source_definitions(source_key), status TEXT NOT NULL, mode TEXT NOT NULL, reason TEXT, records_seen INTEGER NOT NULL DEFAULT 0, records_normalized INTEGER NOT NULL DEFAULT 0, error TEXT, requested_by TEXT NOT NULL, created_at TEXT NOT NULL, started_at TEXT, finished_at TEXT)",
     "CREATE TABLE IF NOT EXISTS raw_records (id TEXT PRIMARY KEY, source_key TEXT NOT NULL REFERENCES source_definitions(source_key), external_id TEXT, content_hash TEXT NOT NULL UNIQUE, source_url TEXT, fetched_at TEXT NOT NULL, payload_json TEXT NOT NULL, created_at TEXT NOT NULL)",
     "CREATE TABLE IF NOT EXISTS normalized_observables (id TEXT PRIMARY KEY, source_key TEXT NOT NULL REFERENCES source_definitions(source_key), raw_record_id TEXT REFERENCES raw_records(id), observable_type TEXT NOT NULL, observable_value TEXT NOT NULL, confidence REAL NOT NULL DEFAULT 0.5, created_at TEXT NOT NULL)",
@@ -184,6 +184,7 @@ def initialize_database(conn: sqlite3.Connection) -> None:
                 conn.execute("PRAGMA journal_mode = WAL")
                 for sql in SCHEMA:
                     conn.execute(sql)
+                _ensure_source_metadata_columns(conn)
                 roles_count = conn.execute("SELECT COUNT(*) FROM roles").fetchone()[0] or 0
                 sources_count = conn.execute("SELECT COUNT(*) FROM source_definitions").fetchone()[0] or 0
                 if roles_count == 0:
@@ -217,9 +218,16 @@ def _seed_sources(conn: sqlite3.Connection) -> None:
         if existing:
             continue
         conn.execute(
-            "INSERT INTO source_definitions (id, source_key, display_name, source_type, ingestion_mode, schedule, rate_limit_note, policy_note, credential_hint, encrypted_credentials, enabled, last_run_status, last_run_at, last_error, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 1, NULL, NULL, NULL, ?, ?)",
-            (new_id("src"), src["source_key"], src["display_name"], src["source_type"], src["ingestion_mode"], src["schedule"], src["rate_limit_note"], src["policy_note"], src.get("credential_hint"), now, now),
+            "INSERT INTO source_definitions (id, source_key, display_name, source_type, ingestion_mode, schedule, rate_limit_note, policy_note, credential_hint, url, feed_url, encrypted_credentials, enabled, last_run_status, last_run_at, last_error, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 1, NULL, NULL, NULL, ?, ?)",
+            (new_id("src"), src["source_key"], src["display_name"], src["source_type"], src["ingestion_mode"], src["schedule"], src["rate_limit_note"], src["policy_note"], src.get("credential_hint"), src.get("url"), src.get("feed_url"), now, now),
         )
+
+
+def _ensure_source_metadata_columns(conn: sqlite3.Connection) -> None:
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(source_definitions)").fetchall()}
+    for column in ("url", "feed_url"):
+        if column not in columns:
+            conn.execute(f"ALTER TABLE source_definitions ADD COLUMN {column} TEXT")
 
 def normalize_role(role: str | None) -> str:
     return (role or "analyst").strip().lower() or "analyst"
@@ -343,6 +351,8 @@ def upsert_source(conn: sqlite3.Connection, payload: Mapping[str, Any], *, actor
         str(payload.get("rate_limit_note", "")),
         str(payload.get("policy_note", "")),
         str(payload.get("credential_hint")) or None,
+        str(payload.get("url", "")).strip() or None,
+        str(payload.get("feed_url", "")).strip() or None,
         1 if bool(payload.get("enabled", True)) else 0,
         encrypted,
         now,
@@ -350,13 +360,13 @@ def upsert_source(conn: sqlite3.Connection, payload: Mapping[str, Any], *, actor
     )
     if row:
         conn.execute(
-            "UPDATE source_definitions SET display_name = ?, source_type = ?, ingestion_mode = ?, schedule = ?, rate_limit_note = ?, policy_note = ?, credential_hint = ?, enabled = ?, encrypted_credentials = COALESCE(?, encrypted_credentials), updated_at = ? WHERE source_key = ?",
+            "UPDATE source_definitions SET display_name = ?, source_type = ?, ingestion_mode = ?, schedule = ?, rate_limit_note = ?, policy_note = ?, credential_hint = ?, url = ?, feed_url = ?, enabled = ?, encrypted_credentials = COALESCE(?, encrypted_credentials), updated_at = ? WHERE source_key = ?",
             values,
         )
     else:
         conn.execute(
-            "INSERT INTO source_definitions (id, source_key, display_name, source_type, ingestion_mode, schedule, rate_limit_note, policy_note, credential_hint, encrypted_credentials, enabled, last_run_status, last_run_at, last_error, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?)",
-            (new_id("src"), source_key, display_name, str(payload.get("source_type", "api")), str(payload.get("ingestion_mode", "scheduled poll")), str(payload.get("schedule", "0 * * * *")), str(payload.get("rate_limit_note", "")), str(payload.get("policy_note", "")), str(payload.get("credential_hint")) or None, encrypted, 1 if bool(payload.get("enabled", True)) else 0, now, now),
+            "INSERT INTO source_definitions (id, source_key, display_name, source_type, ingestion_mode, schedule, rate_limit_note, policy_note, credential_hint, url, feed_url, encrypted_credentials, enabled, last_run_status, last_run_at, last_error, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?)",
+            (new_id("src"), source_key, display_name, str(payload.get("source_type", "api")), str(payload.get("ingestion_mode", "scheduled poll")), str(payload.get("schedule", "0 * * * *")), str(payload.get("rate_limit_note", "")), str(payload.get("policy_note", "")), str(payload.get("credential_hint")) or None, str(payload.get("url", "")).strip() or None, str(payload.get("feed_url", "")).strip() or None, encrypted, 1 if bool(payload.get("enabled", True)) else 0, now, now),
         )
     audit_event(conn, actor_role, "source_upsert", "source", source_key, dict(payload))
     return get_source(conn, source_key)
@@ -523,14 +533,55 @@ def create_report_draft(conn: sqlite3.Connection, cadence: str, *, actor_role: s
     audit_event(conn, actor_role, "report_draft_created", "report", report_id, {"cadence": cadence, "start_at": start_at, "end_at": end_at})
     return get_report_run(conn, report_id)
 
+
 def get_report_run(conn: sqlite3.Connection, report_id: str) -> dict[str, Any]:
     row = conn.execute("SELECT * FROM report_runs WHERE id = ?", (report_id,)).fetchone()
     if row is None:
         raise KeyError(f"unknown report run {report_id!r}")
     return dict(row)
 
+
+def latest_report_run_for_cadence(conn: sqlite3.Connection, cadence: str) -> dict[str, Any] | None:
+    row = conn.execute(
+        "SELECT * FROM report_runs WHERE cadence = ? ORDER BY created_at DESC LIMIT 1",
+        (cadence.strip().lower(),),
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def report_generation_status(conn: sqlite3.Connection) -> list[dict[str, Any]]:
+    status: list[dict[str, Any]] = []
+    for cadence in REPORT_CADENCES:
+        window_start, window_end = _window_for_cadence(cadence)
+        latest = latest_report_run_for_cadence(conn, cadence)
+        status.append(
+            {
+                "cadence": cadence,
+                "window_start": window_start,
+                "window_end": window_end,
+                "latest_report_id": latest["id"] if latest else None,
+                "latest_created_at": latest["created_at"] if latest else None,
+                "is_due": latest is None or latest["start_at"] != window_start or latest["end_at"] != window_end,
+            }
+        )
+    return status
+
+
+def generate_due_reports(conn: sqlite3.Connection, *, actor_role: str = "analyst", created_by: str = "scheduler") -> list[dict[str, Any]]:
+    require_analyst(actor_role)
+    created: list[dict[str, Any]] = []
+    for cadence in REPORT_CADENCES:
+        window_start, window_end = _window_for_cadence(cadence)
+        latest = latest_report_run_for_cadence(conn, cadence)
+        if latest and latest["start_at"] == window_start and latest["end_at"] == window_end:
+            continue
+        created.append(create_report_draft(conn, cadence, actor_role=actor_role, created_by=created_by))
+    return created
+
+
 def list_report_runs(conn: sqlite3.Connection, limit: int = 10) -> list[dict[str, Any]]:
     return [dict(row) for row in conn.execute("SELECT * FROM report_runs ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()]
+
 
 def get_overview(conn: sqlite3.Connection, *, role: str = "analyst") -> dict[str, Any]:
     require_analyst(role)
@@ -557,4 +608,5 @@ def get_overview(conn: sqlite3.Connection, *, role: str = "analyst") -> dict[str
         "roadmap": list(DEFAULT_ROADMAP),
         "report_outline": get_report_outline(),
         "report_cadences": list(REPORT_CADENCES.keys()),
+        "report_generation": report_generation_status(conn),
     }

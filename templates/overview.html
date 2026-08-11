@@ -51,6 +51,23 @@
   <div class="panel">
     <div class="section-title">
       <div>
+        <p class="eyebrow">Dashboard exports</p>
+        <h2>Universal export views</h2>
+      </div>
+    </div>
+    <p class="muted">Download the current dashboard slice as CSV, STIX, or TAXII-style JSON for sharing or downstream packaging.</p>
+    <div class="button-row" style="flex-wrap: wrap;">
+      <a class="primary" href="/export?format=csv&q={{ filters.q | urlencode }}&verdict={{ filters.verdict | urlencode }}&source_id={{ filters.source_id | urlencode }}&sort={{ filters.sort | urlencode }}">CSV snapshot</a>
+      <a class="ghost-link" href="/export?format=stix&q={{ filters.q | urlencode }}&verdict={{ filters.verdict | urlencode }}&source_id={{ filters.source_id | urlencode }}&sort={{ filters.sort | urlencode }}">STIX bundle</a>
+      <a class="ghost-link" href="/export?format=taxii&q={{ filters.q | urlencode }}&verdict={{ filters.verdict | urlencode }}&source_id={{ filters.source_id | urlencode }}&sort={{ filters.sort | urlencode }}">TAXII package</a>
+    </div>
+  </div>
+</section>
+
+<section class="content-grid">
+  <div class="panel">
+    <div class="section-title">
+      <div>
         <p class="eyebrow">Workspaces</p>
         <h2>Separate screens</h2>
       </div>
@@ -122,6 +139,22 @@
         <p>Queue a source from the Ingestions page to populate the run timeline.</p>
       </div>
       {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="content-grid" style="margin-top: 1rem;">
+  <div class="panel">
+    <div class="section-title">
+      <div>
+        <p class="eyebrow">STIX/TAXII intake</p>
+        <h2>Import packages from the app</h2>
+      </div>
+    </div>
+    <p class="muted">Open the upload workspace to bring in exported bundles or partner packages without leaving the UI.</p>
+    <div class="button-row" style="flex-wrap: wrap;">
+      <a class="primary" href="/stix/import">Open import workspace</a>
+      <a class="ghost-link" href="/sources">Review sources</a>
     </div>
   </div>
 </section>

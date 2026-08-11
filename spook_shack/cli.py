@@ -12,6 +12,7 @@ import uvicorn
 from spook_shack import service
 from spook_shack.bootstrap import bootstrap_credentials_from_env
 from spook_shack.intel import ensure_intel_schema, ingest_all_sources, ingest_due_sources, ingest_source
+from spook_shack.service import generate_due_reports
 
 
 def _connect():
@@ -53,8 +54,14 @@ def cmd_worker(args: argparse.Namespace) -> int:
                 did_startup_ingest = True
             else:
                 result = ingest_due_sources(conn, actor_role=args.role)
+            report_results = generate_due_reports(conn, actor_role=args.role, created_by=args.role)
+        payload: dict[str, object] = {}
         if result:
-            print(json.dumps(result, indent=2, sort_keys=True, default=str))
+            payload["ingestion"] = result
+        if report_results:
+            payload["reports"] = report_results
+        if payload:
+            print(json.dumps(payload, indent=2, sort_keys=True, default=str))
         time.sleep(args.interval_seconds)
 
 

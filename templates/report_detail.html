@@ -11,6 +11,11 @@
       <span>{{ report.start_at }} → {{ report.end_at }}</span>
     </div>
   </div>
+  <div class="button-row">
+    <a class="primary" href="/reports/{{ report.id }}/download?format=pdf">Download PDF</a>
+    <a class="ghost-link" href="/reports/{{ report.id }}/download?format=md">Markdown</a>
+    <a class="ghost-link" href="/reports/{{ report.id }}/download?format=json">JSON</a>
+  </div>
 </header>
 
 <section class="content-grid">

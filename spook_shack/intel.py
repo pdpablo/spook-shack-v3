@@ -363,9 +363,7 @@ def collect_phishhunt(client: httpx.Client, source: Mapping[str, Any]) -> list[C
     return records
 
 
-def collect_tweetfeed(client: httpx.Client, source: Mapping[str, Any]) -> list[CollectedRecord]:
-    response = client.get("https://tweetfeed.live/rss.xml")
-    response.raise_for_status()
+def _parse_feed_response(response: httpx.Response, source: Mapping[str, Any]) -> list[CollectedRecord]:
     parsed = feedparser.parse(response.text)
     records: list[CollectedRecord] = []
     for entry in parsed.entries:
@@ -381,6 +379,21 @@ def collect_tweetfeed(client: httpx.Client, source: Mapping[str, Any]) -> list[C
         }
         records.append(_records_from_feed_item(item, source["source_key"], source["source_type"]))
     return records
+
+
+def collect_tweetfeed(client: httpx.Client, source: Mapping[str, Any]) -> list[CollectedRecord]:
+    response = client.get("https://tweetfeed.live/rss.xml")
+    response.raise_for_status()
+    return _parse_feed_response(response, source)
+
+
+def collect_generic_feed(client: httpx.Client, source: Mapping[str, Any]) -> list[CollectedRecord]:
+    feed_url = str(source.get("feed_url") or source.get("url") or "").strip()
+    if not feed_url:
+        raise RuntimeError("feed connector requires a feed_url or url")
+    response = client.get(feed_url)
+    response.raise_for_status()
+    return _parse_feed_response(response, source)
 
 
 def collect_hibp(transport: httpx.BaseTransport | None, source: Mapping[str, Any], credentials: Mapping[str, Any] | None) -> list[CollectedRecord]:
@@ -457,13 +470,22 @@ CONNECTORS = {
     "tweetfeed": collect_tweetfeed,
     "haveibeenpwned": collect_hibp,
     "telegram-leaks": collect_telegram,
+    "feed": collect_generic_feed,
+    "rss": collect_generic_feed,
+    "atom": collect_generic_feed,
 }
 
 
 def _default_connector(source: Mapping[str, Any]):
     key = str(source.get("source_key") or "").strip().lower()
     source_type = str(source.get("source_type") or "").strip().lower()
-    return CONNECTORS.get(key) or CONNECTORS.get(source_type)
+    if key in CONNECTORS:
+        return CONNECTORS[key]
+    if source_type in CONNECTORS:
+        return CONNECTORS[source_type]
+    if str(source.get("feed_url") or source.get("url") or "").strip():
+        return collect_generic_feed
+    return None
 
 
 def _unique_observables(observables: Iterable[Observable]) -> list[Observable]:

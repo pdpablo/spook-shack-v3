@@ -20,12 +20,87 @@
 
 <section class="metrics-grid">
   <article class="metric-card"><span>Enabled</span><strong>{{ 'Yes' if source.enabled else 'No' }}</strong><small>Registry status</small></article>
-  <article class="metric-card"><span>Schedule</span><strong>{{ source.schedule }}</strong><small>Cron expression</small></article>
-  <article class="metric-card"><span>Crawl delay</span><strong>{{ source.crawl_delay_seconds }}s</strong><small>Polite discovery</small></article>
-  <article class="metric-card"><span>Credentials</span><strong>{{ 'Stored' if source.encrypted_credentials else 'None' }}</strong><small>Encrypted at rest</small></article>
+  <article class="metric-card"><span>Filtered items</span><strong>{{ visible_item_count }}</strong><small>Current view</small></article>
+  <article class="metric-card"><span>Average confidence</span><strong>{{ visible_average_confidence }}%</strong><small>Filter-aware</small></article>
+  <article class="metric-card"><span>True positives</span><strong>{{ stats.true_positive_count }}</strong><small>Analyst-confirmed</small></article>
+  <article class="metric-card"><span>Top observable</span><strong>{{ stats.top_observable_type }}</strong><small>{{ stats.top_observable_count }} hits</small></article>
 </section>
 
 <section class="content-grid">
+  <div class="panel">
+    <div class="section-title">
+      <div>
+        <p class="eyebrow">Filters</p>
+        <h2>Refine source intelligence</h2>
+      </div>
+    </div>
+    <form method="get" action="/sources/{{ source.id }}" class="form-stack">
+      <label>
+        <span>Keyword</span>
+        <input type="text" name="q" value="{{ filters.q }}" placeholder="search title, summary, observable, note" />
+      </label>
+      <div class="grid two-col">
+        <label>
+          <span>Observable type</span>
+          <input type="text" name="observable_type" value="{{ filters.observable_type }}" placeholder="domain, url, ip, email" />
+        </label>
+        <label>
+          <span>Verdict</span>
+          <select name="verdict">
+            <option value="" {% if not filters.verdict %}selected{% endif %}>all</option>
+            <option value="unknown" {% if filters.verdict == 'unknown' %}selected{% endif %}>unknown</option>
+            <option value="true_positive" {% if filters.verdict == 'true_positive' %}selected{% endif %}>true_positive</option>
+            <option value="false_positive" {% if filters.verdict == 'false_positive' %}selected{% endif %}>false_positive</option>
+          </select>
+        </label>
+      </div>
+      <div class="grid two-col">
+        <label>
+          <span>Start date</span>
+          <input type="date" name="start_at" value="{{ filters.start_at }}" />
+        </label>
+        <label>
+          <span>End date</span>
+          <input type="date" name="end_at" value="{{ filters.end_at }}" />
+        </label>
+      </div>
+      <label>
+        <span>Sort</span>
+        <select name="sort">
+          <option value="newest" {% if filters.sort == 'newest' %}selected{% endif %}>newest</option>
+          <option value="oldest" {% if filters.sort == 'oldest' %}selected{% endif %}>oldest</option>
+          <option value="highest_confidence" {% if filters.sort == 'highest_confidence' %}selected{% endif %}>highest confidence</option>
+          <option value="lowest_confidence" {% if filters.sort == 'lowest_confidence' %}selected{% endif %}>lowest confidence</option>
+        </select>
+      </label>
+      <div class="button-row">
+        <button type="submit" class="primary">Apply filters</button>
+        <a class="ghost-link" href="/sources/{{ source.id }}">Reset</a>
+      </div>
+    </form>
+  </div>
+
+  <div class="panel">
+    <div class="section-title">
+      <div>
+        <p class="eyebrow">Downloads</p>
+        <h2>Export filtered intelligence</h2>
+      </div>
+    </div>
+    <div class="button-row" style="flex-wrap: wrap;">
+      <a class="ghost-link" href="/sources/{{ source.id }}/export?format=csv&q={{ filters.q | urlencode }}&verdict={{ filters.verdict | urlencode }}&observable_type={{ filters.observable_type | urlencode }}&start_at={{ filters.start_at | urlencode }}&end_at={{ filters.end_at | urlencode }}&sort={{ filters.sort | urlencode }}">CSV summary</a>
+      <a class="ghost-link" href="/sources/{{ source.id }}/export?format=stix&q={{ filters.q | urlencode }}&verdict={{ filters.verdict | urlencode }}&observable_type={{ filters.observable_type | urlencode }}&start_at={{ filters.start_at | urlencode }}&end_at={{ filters.end_at | urlencode }}&sort={{ filters.sort | urlencode }}">STIX bundle</a>
+      <a class="ghost-link" href="/sources/{{ source.id }}/export?format=taxii&q={{ filters.q | urlencode }}&verdict={{ filters.verdict | urlencode }}&observable_type={{ filters.observable_type | urlencode }}&start_at={{ filters.start_at | urlencode }}&end_at={{ filters.end_at | urlencode }}&sort={{ filters.sort | urlencode }}">TAXII package</a>
+      <a class="ghost-link" href="/reports">Weekly / monthly reports</a>
+    </div>
+    <div class="empty-state" style="margin-top: 1rem;">
+      <h3>Download scope</h3>
+      <p>Exports respect the current filter set so analysts can hand off a tightly scoped IOC bundle or build a reusable feed package.</p>
+    </div>
+  </div>
+</section>
+
+<section class="content-grid" style="margin-top: 1rem;">
   <div class="panel">
     <div class="section-title">
       <div>

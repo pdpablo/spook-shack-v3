@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+{% block content %}
+<header class="topbar hero-topbar">
+  <div class="hero-copy">
+    <p class="eyebrow">Imports</p>
+    <h1>STIX/TAXII intake workspace</h1>
+    <p class="lede">Preview a STIX bundle or TAXII-style package before importing it into the app. The workspace validates what will be created, refreshed, and skipped so admins can review the diff first.</p>
+    <div class="tag-row">
+      <span>Admin only</span>
+      <span>File upload</span>
+      <span>Paste JSON</span>
+      <span>Preview before import</span>
+    </div>
+  </div>
+</header>
+
+<section class="content-grid">
+  <div class="panel">
+    <div class="section-title">
+      <div>
+        <p class="eyebrow">Preview</p>
+        <h2>Validate a STIX/TAXII package</h2>
+      </div>
+    </div>
+
+    <form method="post" action="/stix/import/preview" enctype="multipart/form-data" class="form-stack">
+      <label>
+        <span>Upload JSON file</span>
+        <input type="file" name="package_file" accept="application/json,.json" />
+      </label>
+      <label>
+        <span>Or paste JSON</span>
+        <textarea name="raw_package_text" rows="10" placeholder='{"type": "bundle", "objects": [...] }'>{{ package_text }}</textarea>
+      </label>
+      <button type="submit" class="primary">Preview package</button>
+      <p class="muted">Previewing does not write to the database. Uploaded files take priority over pasted JSON.</p>
+    </form>
+
+    {% if preview_error %}
+    <div class="empty-state" style="margin-top: 1rem; border-color: rgba(244, 114, 182, 0.35);">
+      <h3>Package rejected</h3>
+      <p>{{ preview_error }}</p>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="panel">
+    <div class="section-title">
+      <div>
+        <p class="eyebrow">Import behavior</p>
+        <h2>What the importer does</h2>
+      </div>
+    </div>
+    <ol>
+      <li>STIX indicators and observed-data are normalized into intelligence items.</li>
+      <li>Notes are attached to matching imported items when object references line up.</li>
+      <li>Sources are created or refreshed from package metadata.</li>
+      <li>Once previewed, the package can be imported without re-uploading it.</li>
+    </ol>
+    <div class="button-row" style="margin-top: 1rem;">
+      <a class="ghost-link" href="/">Back to overview</a>
+      <a class="ghost-link" href="/sources">Open sources</a>
+    </div>
+  </div>
+</section>
+
+{% if preview_result %}
+<section class="panel" style="margin-top: 1rem;">
+  <div class="section-title">
+    <div>
+      <p class="eyebrow">Validation</p>
+      <h2>Preview package</h2>
+    </div>
+  </div>
+
+  <div class="metrics-grid compact-metrics">
+    <article class="metric-card">
+      <span>Importable items</span>
+      <strong>{{ preview_result.summary.importable_item_count }}</strong>
+      <small>{{ preview_result.summary.indicator_count }} indicators · {{ preview_result.summary.observed_data_count }} observed-data</small>
+    </article>
+    <article class="metric-card">
+      <span>Sources to create</span>
+      <strong>{{ preview_result.source_diff.create|length }}</strong>
+      <small>{% if preview_result.source_diff.create %}{{ preview_result.source_diff.create | join(', ') }}{% else %}No new sources needed{% endif %}</small>
+    </article>
+    <article class="metric-card">
+      <span>Sources to refresh</span>
+      <strong>{{ preview_result.source_diff.refresh|length }}</strong>
+      <small>{% if preview_result.source_diff.refresh %}{{ preview_result.source_diff.refresh | join(', ') }}{% else %}No existing sources matched{% endif %}</small>
+    </article>
+    <article class="metric-card">
+      <span>Exact matches</span>
+      <strong>{{ preview_result.summary.exact_match_count }}</strong>
+      <small>Incoming objects already present in the same source</small>
+    </article>
+    <article class="metric-card">
+      <span>Cross-source matches</span>
+      <strong>{{ preview_result.summary.cross_source_match_count }}</strong>
+      <small>Objects already present in another source</small>
+    </article>
+    <article class="metric-card">
+      <span>Merge suggestions</span>
+      <strong>{{ preview_result.merge_suggestion_count }}</strong>
+      <small>{% if preview_result.merge_suggestion_count %}Prefer the existing item and merge incoming context{% else %}No cross-source dedupe needed{% endif %}</small>
+    </article>
+    <article class="metric-card">
+      <span>Notes matched</span>
+      <strong>{{ preview_result.summary.matched_note_count }}</strong>
+      <small>{{ preview_result.summary.note_count }} notes scanned</small>
+    </article>
+  </div>
+
+  {% if preview_result.merge_suggestions %}
+  <div class="panel" style="margin-top: 1rem;">
+    <div class="section-title">
+      <div>
+        <p class="eyebrow">Deduplication</p>
+        <h2>Merge / dedupe suggestions</h2>
+      </div>
+    </div>
+    <div class="stack" style="gap: 0.75rem;">
+      {% for suggestion in preview_result.merge_suggestions %}
+      <article class="metric-card" style="text-align: left;">
+        <strong>{{ suggestion.suggested_action }}</strong>
+        <p style="margin: 0.35rem 0 0;">Merge {{ suggestion.incoming_title }} from {{ suggestion.incoming_source_name }} into {{ suggestion.existing_title }} from {{ suggestion.existing_source_name }}.</p>
+        <p class="muted" style="margin: 0.35rem 0 0;">{{ suggestion.incoming_observable_type }}: {{ suggestion.incoming_observable_value }} · {{ suggestion.suggested_reason }}</p>
+        <form method="post" action="/stix/import/form" class="form-stack" style="margin-top: 0.75rem;">
+          <textarea name="raw_package_text" hidden>{{ package_text }}</textarea>
+          <input type="hidden" name="merge_existing_item_id" value="{{ suggestion.existing_id }}" />
+          <input type="hidden" name="merge_object_id" value="{{ suggestion.incoming_object_id }}" />
+          <button type="submit" class="primary">Merge into existing item</button>
+        </form>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if preview_result.issues %}
+  <div class="empty-state" style="margin-top: 1rem;">
+    <h3>Validation notes</h3>
+    <ul style="text-align: left; display: inline-block; margin: 0.5rem auto 0; padding-left: 1.25rem;">
+      {% for issue in preview_result.issues %}
+      <li>{{ issue }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  {% if preview_result.diff_rows %}
+  <div class="table-wrap" style="margin-top: 1rem;">
+    <table>
+      <thead>
+        <tr>
+          <th>Kind</th>
+          <th>Incoming object</th>
+          <th>Existing match</th>
+          <th>Decision</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in preview_result.diff_rows %}
+        <tr>
+          <td>{{ item.kind }}</td>
+          <td>
+            <strong>{{ item.incoming_title }}</strong><br />
+            <span class="muted">{{ item.incoming_source_name }} · {{ item.incoming_observable_type }}: {{ item.incoming_observable_value }}</span>
+          </td>
+          <td>
+            {% if item.existing_title %}
+            <strong>{{ item.existing_title }}</strong><br />
+            <span class="muted">{{ item.existing_source_name }} · {{ item.existing_verdict }} · confidence {{ item.existing_confidence }}</span>
+            {% else %}
+            <span class="muted">No existing match</span>
+            {% endif %}
+          </td>
+          <td>{{ item.decision }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  <div class="panel" style="margin-top: 1rem;">
+    <div class="section-title">
+      <div>
+        <p class="eyebrow">Commit</p>
+        <h2>Import reviewed package</h2>
+      </div>
+    </div>
+    <form method="post" action="/stix/import/form" class="form-stack">
+      <textarea name="raw_package_text" hidden>{{ package_text }}</textarea>
+      <button type="submit" class="primary">Import package</button>
+      <p class="muted">This uses the validated payload above and writes the normalized intelligence objects into the database.</p>
+    </form>
+  </div>
+</section>
+{% endif %}
+
+<section class="panel" style="margin-top: 1rem;">
+  <div class="section-title">
+    <div>
+      <p class="eyebrow">Result</p>
+      <h2>Last import</h2>
+    </div>
+  </div>
+  {% if import_result %}
+  <div class="metrics-grid compact-metrics">
+    <article class="metric-card">
+      <span>Sources created or refreshed</span>
+      <strong>{{ import_result.imported.sources }}</strong>
+      <small>{{ import_source_name }} · {{ import_mode }}</small>
+    </article>
+    <article class="metric-card">
+      <span>Items imported</span>
+      <strong>{{ import_result.imported.items }}</strong>
+      <small>Normalized observables and indicators</small>
+    </article>
+    {% if import_result.imported.merged_items %}
+    <article class="metric-card">
+      <span>Merged items</span>
+      <strong>{{ import_result.imported.merged_items }}</strong>
+      <small>Merged into existing item{% if import_result.imported.merged_items != 1 %}s{% endif %}</small>
+    </article>
+    {% endif %}
+    <article class="metric-card">
+      <span>Notes imported</span>
+      <strong>{{ import_result.imported.notes }}</strong>
+      <small>Analyst notes and package annotations</small>
+    </article>
+  </div>
+  <p class="muted" style="margin-top: 0.75rem;">Package source: {{ import_result.collection.name }}{% if import_result.source_names %} · Sources: {{ import_result.source_names | join(', ') }}{% endif %}</p>
+  <div class="empty-state" style="margin-top: 1rem;">
+    <h3>Import complete</h3>
+    <p>The package was parsed and written into the intelligence corpus.</p>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <h3>No package imported yet</h3>
+    <p>Preview a package above to review the diff before committing it.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

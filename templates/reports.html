@@ -22,6 +22,9 @@
     {% if user.role == 'admin' %}
     <div class="button-row">
       <a class="primary" href="/reports/new">Build draft</a>
+      <form method="post" action="/reports/generate-due">
+        <button type="submit" class="ghost">Generate due reports</button>
+      </form>
     </div>
     {% else %}
     <div class="empty-state">
@@ -43,6 +46,31 @@
     </ol>
   </div>
 
+  <div class="panel">
+    <div class="section-title">
+      <div>
+        <p class="eyebrow">Scheduler</p>
+        <h2>Automatic report cadence</h2>
+      </div>
+    </div>
+    <div class="source-list">
+      {% for cadence in report_generation %}
+      <article class="source-card">
+        <div class="source-main">
+          <div>
+            <h3>{{ cadence.cadence | title }} draft</h3>
+            <p class="muted">Window {{ cadence.window_start }} → {{ cadence.window_end }}</p>
+            <p class="muted">Latest: {{ cadence.latest_created_at or 'none yet' }}</p>
+          </div>
+          <span class="pill {% if cadence.is_due %}bad{% else %}good{% endif %}">{{ 'due' if cadence.is_due else 'current' }}</span>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="content-grid">
   <div class="panel">
     <div class="section-title">
       <div>
