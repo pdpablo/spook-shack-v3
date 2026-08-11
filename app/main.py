@@ -94,6 +94,9 @@ def migrate_schema(db) -> None:
 
 
 def seed_default_data(db):
+    bind = db.get_bind()
+    if bind is not None:
+        Base.metadata.create_all(bind=bind)
     migrate_schema(db)
     if not db.execute(select(User).limit(1)).scalar_one_or_none():
         db.add(User(username=DEFAULT_ACCOUNTS.admin_username, password_hash=hash_password(DEFAULT_ACCOUNTS.admin_password), role="admin"))

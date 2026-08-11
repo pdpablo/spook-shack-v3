@@ -15,14 +15,17 @@ from spook_shack import intel
 def isolated_home(tmp_path, monkeypatch):
     monkeypatch.setenv("SPOOK_SHACK_HOME", str(tmp_path / "spook-shack"))
     import app.db as app_db
+    import app.models as app_models
     import app.main as app_main
 
     importlib.reload(app_db)
+    importlib.reload(app_models)
     importlib.reload(service)
     importlib.reload(intel)
     importlib.reload(app_main)
     yield
     importlib.reload(app_db)
+    importlib.reload(app_models)
     importlib.reload(service)
     importlib.reload(intel)
     importlib.reload(app_main)
